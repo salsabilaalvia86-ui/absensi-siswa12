@@ -3,97 +3,83 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Jadwal;
 use App\Models\Mapel;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class MapelController extends Controller
 {
     /**
-     * Daftar mata pelajaran.
+     * Halaman daftar mata pelajaran (data dimuat lewat API).
      */
-    public function index(Request $request): View
+    public function index(): View
     {
-        $mapels = Mapel::query()
-            ->leftJoin('jadwal', 'jadwal.mapel_id', '=', 'mapel.id')
-            ->select('mapel.id', 'mapel.kode', 'mapel.nama', 'mapel.created_at', 'mapel.updated_at')
-            ->selectRaw('count(jadwal.id) as jadwal_count')
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $kataKunci = '%'.$request->input('q').'%';
-
-                $query->where(function ($query) use ($kataKunci) {
-                    $query->where('mapel.kode', 'like', $kataKunci)
-                        ->orWhere('mapel.nama', 'like', $kataKunci);
-                });
-            })
-            ->groupBy('mapel.id', 'mapel.kode', 'mapel.nama', 'mapel.created_at', 'mapel.updated_at')
-            ->orderBy('mapel.kode')
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('admin.mapel.index', compact('mapels'));
+        return view('admin.mapel.index');
     }
 
     /**
-     * Form tambah mata pelajaran.
+     * Halaman form tambah mata pelajaran.
      */
     public function create(): View
     {
-        return view('admin.mapel.form', ['mapel' => null]);
+        return view('admin.mapel.form', ['mapelId' => null]);
     }
 
     /**
-     * Simpan mata pelajaran baru.
-     */
-    public function store(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'kode' => ['required', 'string', 'max:20', 'unique:mapel,kode'],
-            'nama' => ['required', 'string', 'max:255'],
-        ]);
-
-        Mapel::create($data);
-
-        return redirect()->route('admin.mapel.index')->with('success', 'Mata pelajaran berhasil ditambahkan.');
-    }
-
-    /**
-     * Form ubah mata pelajaran.
+     * Halaman form ubah mata pelajaran.
      */
     public function edit(Mapel $mapel): View
     {
-        return view('admin.mapel.form', compact('mapel'));
+        return view('admin.mapel.form', ['mapelId' => $mapel->id]);
     }
 
     /**
-     * Perbarui mata pelajaran.
+     * Menambahkan mata pelajaran.
      */
-    public function update(Request $request, Mapel $mapel): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'kode' => ['required', 'string', 'max:20', Rule::unique('mapel', 'kode')->ignore($mapel->id)],
+        $validated = $request->validate([
+            'kode' => ['required', 'string', 'max:255', 'unique:mapel,kode'],
             'nama' => ['required', 'string', 'max:255'],
         ]);
 
-        $mapel->update($data);
+        Mapel::create($validated);
 
-        return redirect()->route('admin.mapel.index')->with('success', 'Mata pelajaran berhasil diperbarui.');
+        return redirect()->route('admin.mapel.index');
     }
-
     /**
-     * Hapus mata pelajaran.
+ * Mengubah mata pelajaran.
+ */
+    public function update(Request $request, Mapel $mapel): RedirectResponse
+     {
+    $validated = $request->validate([
+        'kode' => [
+            'required',
+            'string',
+            'max:255',
+            'unique:mapel,kode,' . $mapel->id,
+        ],
+        'nama' => ['required', 'string', 'max:255'],
+    ]);
+
+    $mapel->update($validated);
+
+    return redirect()->route('admin.mapel.index');
+     }
+    /**
+     * Menghapus mata pelajaran.
      */
     public function destroy(Mapel $mapel): RedirectResponse
     {
-        if (Jadwal::where('mapel_id', $mapel->id)->exists()) {
-            return back()->with('error', 'Mata pelajaran tidak bisa dihapus karena masih dipakai pada jadwal.');
+        if ($mapel->jadwal()->exists()) {
+            return redirect()
+                ->route('admin.mapel.index')
+                ->with('error', 'Mata pelajaran tidak dapat dihapus karena masih digunakan dalam jadwal.');
         }
 
         $mapel->delete();
 
-        return redirect()->route('admin.mapel.index')->with('success', 'Mata pelajaran berhasil dihapus.');
+        return redirect()->route('admin.mapel.index');
     }
 }

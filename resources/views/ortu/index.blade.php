@@ -86,9 +86,9 @@
                             <h2 class="h5 mb-0">Riwayat Absensi</h2>
                         </div>
 
-                        <div class="card-body p-0">
+                        <div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0">
+                                <table id="ortuAbsensiTable" class="table table-hover align-middle mb-0">
                                     <thead class="table-light">
                                         <tr>
                                             <th>Tanggal</th>
@@ -101,9 +101,11 @@
                                     </thead>
 
                                     <tbody>
-                                        @forelse ($absensis as $absensi)
+                                        @foreach ($absensis as $absensi)
                                             <tr>
-                                                <td>{{ $absensi->tanggal->format('d/m/Y') }}</td>
+                                                <td data-order="{{ $absensi->tanggal->format('Y-m-d') }}">
+                                                    {{ $absensi->tanggal->format('d/m/Y') }}
+                                                </td>
                                                 <td>{{ $absensi->mapel_nama }}</td>
                                                 <td>{{ $absensi->guru_nama }}</td>
                                                 <td>{{ $absensi->jadwalJam() }}</td>
@@ -114,23 +116,11 @@
                                                 </td>
                                                 <td>{{ $absensi->keterangan ?? '-' }}</td>
                                             </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="6" class="text-center text-muted py-4">
-                                                    Belum ada data absensi.
-                                                </td>
-                                            </tr>
-                                        @endforelse
+                                        @endforeach
                                     </tbody>
                                 </table>
                             </div>
                         </div>
-
-                        @if ($absensis->hasPages())
-                            <div class="card-footer bg-white">
-                                {{ $absensis->links() }}
-                            </div>
-                        @endif
                     </div>
                 @endif
 
@@ -144,3 +134,15 @@
         </div>
     </div>
 @endsection
+
+@if ($siswa !== null)
+    @push('scripts')
+        <script>
+            Api.clientDataTable('#ortuAbsensiTable', {
+                pageLength: 15,
+                emptyText: 'Belum ada data absensi.',
+                searchPlaceholder: 'Cari mapel, guru, atau status...',
+            });
+        </script>
+    @endpush
+@endif

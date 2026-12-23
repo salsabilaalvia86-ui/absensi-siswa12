@@ -36,9 +36,7 @@ class DashboardController extends Controller
                 ->count('mapel.id'),
 
             'jadwal' => Jadwal::where('guru_id', $guru->id)->count(),
-
             'siswa' => Siswa::whereIn('kelas', $guru->kelasDiampu())->count(),
-
             'absensi_hari_ini' => Absensi::query()
                 ->join('jadwal', 'jadwal.id', '=', 'absensi.jadwal_id')
                 ->where('jadwal.guru_id', $guru->id)

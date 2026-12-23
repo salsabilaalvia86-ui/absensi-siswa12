@@ -7,220 +7,137 @@ use App\Models\Absensi;
 use App\Models\Guru;
 use App\Models\Jadwal;
 use App\Models\Siswa;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class AbsensiController extends Controller
 {
     /**
-     * Daftar absensi yang pernah diinput guru, dengan filter.
+     * Halaman daftar absensi milik guru (data dimuat lewat API).
      */
     public function index(Request $request): View
     {
-        $request->validate([
-            'jadwal_id' => ['nullable', 'integer'],
-            'tanggal' => ['nullable', 'date'],
-            'status' => ['nullable', 'string'],
-        ]);
+        $this->guruAktif($request);
 
-        $guru = $request->user()->profilGuru();
-
-        abort_if($guru === null, 403, 'Akun ini belum terhubung dengan data guru.');
-
-        $absensis = Absensi::query()
-            ->lengkap()
-            ->where('jadwal.guru_id', $guru->id)
-            ->when($request->filled('jadwal_id'), fn ($query) => $query->where('absensi.jadwal_id', $request->integer('jadwal_id')))
-            ->when($request->filled('tanggal'), fn ($query) => $query->whereDate('absensi.tanggal', $request->date('tanggal')))
-            ->when($request->filled('status'), fn ($query) => $query->where('absensi.status', $request->input('status')))
-            ->orderByDesc('absensi.tanggal')
-            ->orderByDesc('absensi.id')
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('guru.absensi.index', [
-            'absensis' => $absensis,
-            'jadwals' => $this->jadwalList($guru),
-        ]);
+        return view('guru.absensi.index');
     }
 
     /**
-     * Form input absensi per jadwal dan tanggal.
+     * Halaman form input absensi milik guru.
      */
     public function create(Request $request): View
     {
-        $request->validate([
-            'jadwal_id' => ['nullable', 'integer'],
-            'tanggal' => ['nullable', 'date'],
-        ]);
+        $this->guruAktif($request);
 
-        $guru = $request->user()->profilGuru();
-
-        abort_if($guru === null, 403, 'Akun ini belum terhubung dengan data guru.');
-
-        $tanggal = ($request->filled('tanggal') ? $request->date('tanggal') : today())
-            ->toDateString();
-
-        $selectedJadwal = null;
-        $siswas = collect();
-        $absensiAda = collect();
-
-        if ($request->filled('jadwal_id')) {
-            $selectedJadwal = Jadwal::query()
-                ->lengkap()
-                ->where('jadwal.id', $request->integer('jadwal_id'))
-                ->where('jadwal.guru_id', $guru->id)
-                ->first();
-
-            if ($selectedJadwal !== null) {
-                $siswas = Siswa::where('kelas', $selectedJadwal->kelas)
-                    ->orderBy('nama')
-                    ->get();
-
-                $absensiAda = Absensi::where('jadwal_id', $selectedJadwal->id)
-                    ->whereDate('tanggal', $tanggal)
-                    ->get()
-                    ->keyBy('siswa_id');
-            }
-        }
-
-        return view('guru.absensi.create', [
-            'jadwals' => $this->jadwalList($guru),
-            'selectedJadwal' => $selectedJadwal,
-            'siswas' => $siswas,
-            'absensiAda' => $absensiAda,
-            'tanggal' => $tanggal,
-        ]);
+        return view('guru.absensi.create');
     }
 
     /**
-     * Simpan absensi satu jadwal untuk satu tanggal.
+     * Halaman form ubah satu catatan absensi milik guru.
      */
-    public function store(Request $request): RedirectResponse
+    public function edit(Request $request, Absensi $absensi): View
     {
-        $guru = $request->user()->profilGuru();
+        $guru = $this->guruAktif($request);
 
-        abort_if($guru === null, 403, 'Akun ini belum terhubung dengan data guru.');
+        $pemilik = Jadwal::where('id', $absensi->jadwal_id)->value('guru_id');
 
-        $data = $request->validate([
-            'jadwal_id' => ['required', 'exists:jadwal,id'],
-            'tanggal' => ['required', 'date'],
-            'status' => ['required', 'array', 'min:1'],
-            'status.*' => ['required', Rule::in(array_keys(Absensi::STATUS))],
-            'keterangan' => ['nullable', 'array'],
-            'keterangan.*' => ['nullable', 'string', 'max:255'],
+        abort_if($pemilik !== $guru->id, Response::HTTP_FORBIDDEN, 'Anda tidak berhak mengubah absensi ini.');
+
+        return view('guru.absensi.edit', ['absensiId' => $absensi->id]);
+    }
+
+    /**
+     * Menyimpan absensi siswa sesuai jadwal milik guru.
+     */
+    public function store(Request $request)
+    {
+        $guru = $this->guruAktif($request);
+
+        $validated = $request->validate([
+            'jadwal_id' => 'required|exists:jadwal,id',
+            'tanggal' => 'required|date',
+            'status' => 'required|array',
+            'status.*' => 'required|in:hadir,sakit,izin,alfa',
+            'keterangan' => 'nullable|array',
+            'keterangan.*' => 'nullable|string',
         ]);
 
-        $jadwal = Jadwal::where('id', $data['jadwal_id'])
+        $jadwal = Jadwal::where('id', $validated['jadwal_id'])
             ->where('guru_id', $guru->id)
             ->firstOrFail();
 
-        $siswaIds = Siswa::where('kelas', $jadwal->kelas)
-            ->whereIn('id', array_keys($data['status']))
-            ->pluck('id');
+        $siswa = Siswa::where('kelas', $jadwal->kelas)
+            ->pluck('id')
+            ->all();
 
-        foreach ($siswaIds as $siswaId) {
+        foreach ($validated['status'] as $siswaId => $status) {
+            if (!in_array($siswaId, $siswa)) {
+                continue;
+            }
+
             Absensi::updateOrCreate(
                 [
                     'jadwal_id' => $jadwal->id,
                     'siswa_id' => $siswaId,
-                    'tanggal' => $data['tanggal'],
+                    'tanggal' => $validated['tanggal'],
                 ],
                 [
-                    'status' => $data['status'][$siswaId],
-                    'keterangan' => $data['keterangan'][$siswaId] ?? null,
-                ],
+                    'status' => $status,
+                    'keterangan' => $validated['keterangan'][$siswaId] ?? null,
+                ]
             );
         }
 
-        return redirect()
-            ->route('guru.absensi.index', [
-                'jadwal_id' => $jadwal->id,
-                'tanggal' => $data['tanggal'],
-            ])
-            ->with('success', 'Absensi berhasil disimpan.');
+        return back()->with('success', 'Absensi berhasil disimpan.');
     }
 
     /**
-     * Form ubah satu catatan absensi milik guru.
+     * Memperbarui catatan absensi milik guru.
      */
-    public function edit(Request $request, Absensi $absensi): View
+    public function update(Request $request, Absensi $absensi)
     {
-        $this->pastikanMilikGuru($request, $absensi);
-
-        $absensi = Absensi::query()
-            ->lengkap()
-            ->where('absensi.id', $absensi->id)
-            ->firstOrFail();
-
-        return view('guru.absensi.edit', compact('absensi'));
-    }
-
-    /**
-     * Perbarui satu catatan absensi milik guru.
-     */
-    public function update(Request $request, Absensi $absensi): RedirectResponse
-    {
-        $this->pastikanMilikGuru($request, $absensi);
-
-        $data = $request->validate([
-            'status' => ['required', Rule::in(array_keys(Absensi::STATUS))],
-            'keterangan' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        $absensi->update($data);
-
-        return redirect()
-            ->route('guru.absensi.index', [
-                'jadwal_id' => $absensi->jadwal_id,
-                'tanggal' => $absensi->tanggal->toDateString(),
-            ])
-            ->with('success', 'Absensi berhasil diperbarui.');
-    }
-
-    /**
-     * Hapus satu catatan absensi milik guru.
-     */
-    public function destroy(Request $request, Absensi $absensi): RedirectResponse
-    {
-        $this->pastikanMilikGuru($request, $absensi);
-
-        $absensi->delete();
-
-        return redirect()
-            ->route('guru.absensi.index')
-            ->with('success', 'Absensi berhasil dihapus.');
-    }
-
-    /**
-     * Pastikan catatan absensi berasal dari jadwal milik guru yang login.
-     */
-    private function pastikanMilikGuru(Request $request, Absensi $absensi): void
-    {
-        $guru = $request->user()->profilGuru();
-
-        abort_if($guru === null, 403, 'Akun ini belum terhubung dengan data guru.');
+        $guru = $this->guruAktif($request);
 
         $pemilik = Jadwal::where('id', $absensi->jadwal_id)->value('guru_id');
 
-        abort_if($pemilik !== $guru->id, 403, 'Anda tidak berhak mengubah absensi ini.');
+        abort_if($pemilik !== $guru->id, Response::HTTP_FORBIDDEN, 'Anda tidak berhak mengubah absensi ini.');
+
+        $validated = $request->validate([
+            'status' => 'required|in:hadir,sakit,izin,alfa',
+            'keterangan' => 'nullable|string',
+        ]);
+
+        $absensi->update($validated);
+
+        return back()->with('success', 'Absensi berhasil diperbarui.');
     }
 
     /**
-     * Daftar jadwal milik guru untuk dropdown.
-     *
-     * @return Collection<int, Jadwal>
+     * Menghapus catatan absensi milik guru.
      */
-    private function jadwalList(Guru $guru): Collection
+    public function destroy(Request $request, Absensi $absensi)
     {
-        return Jadwal::query()
-            ->lengkap()
-            ->where('jadwal.guru_id', $guru->id)
-            ->orderBy('jadwal.kelas')
-            ->urut()
-            ->get();
+        $guru = $this->guruAktif($request);
+
+        $pemilik = Jadwal::where('id', $absensi->jadwal_id)->value('guru_id');
+
+        abort_if($pemilik !== $guru->id, Response::HTTP_FORBIDDEN, 'Anda tidak berhak menghapus absensi ini.');
+
+        $absensi->delete();
+
+        return back()->with('success', 'Absensi berhasil dihapus.');
+    }
+
+    /**
+     * Ambil profil guru dari user yang sedang login.
+     */
+    private function guruAktif(Request $request): Guru
+    {
+        $guru = $request->user()->profilGuru();
+
+        abort_if($guru === null, Response::HTTP_FORBIDDEN, 'Akun ini belum terhubung dengan data guru.');
+
+        return $guru;
     }
 }

@@ -4,12 +4,12 @@
 
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <h1 class="h3 mb-0">Data Siswa</h1>
-        <a href="{{ route('admin.siswa.create') }}" class="btn btn-primary">
-            Tambah Siswa
-        </a>
-    </div>
+    <h1 class="h3 mb-0">Data Siswa</h1>
 
+    <a href="{{ route('admin.siswa.create') }}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Tambah Siswa
+    </a>
+</div>
     <div class="card shadow-sm">
         <div class="card-body border-bottom">
             <form method="GET" action="{{ route('admin.siswa.index') }}" class="row g-2">
@@ -21,7 +21,9 @@
                     <select name="kelas" class="form-select">
                         <option value="">Semua Kelas</option>
                         @foreach ($kelasList as $kelas)
-                            <option value="{{ $kelas }}" @selected(request('kelas') === $kelas)>{{ $kelas }}</option>
+                            <option value="{{ $kelas }}" @selected(request('kelas') === $kelas)>
+                                {{ $kelas }}
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -33,6 +35,7 @@
                 </div>
             </form>
         </div>
+
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
@@ -42,6 +45,7 @@
                         <th>Nama</th>
                         <th>Kelas</th>
                         <th>JK</th>
+                        <th>Alamat</th>
                         <th>Email</th>
                         <th class="text-center">Absensi</th>
                         <th class="text-end">Aksi</th>
@@ -53,15 +57,26 @@
                             <td>{{ $siswas->firstItem() + $loop->index }}</td>
                             <td><code>{{ $siswa->nisn }}</code></td>
                             <td>{{ $siswa->nama }}</td>
-                            <td><span class="badge text-bg-light text-dark">{{ $siswa->kelas }}</span></td>
+                            <td>
+                                <span class="badge text-bg-light text-dark">
+                                    {{ $siswa->kelas }}
+                                </span>
+                            </td>
                             <td>{{ $siswa->jenis_kelamin }}</td>
+                            <td class="alamat-siswa" data-alamat="{{ $siswa->alamat ?? '-' }}">
+                                {{ $siswa->alamat ?? '-' }}
+                            </td>
                             <td>{{ $siswa->user_email ?? '-' }}</td>
                             <td class="text-center">{{ $siswa->absensi_count }}</td>
                             <td class="text-end">
-                                <a href="{{ route('admin.siswa.edit', $siswa) }}" class="btn btn-sm btn-outline-warning">
+                                <a href="{{ route('admin.siswa.edit', $siswa) }}"
+                                   class="btn btn-sm btn-outline-warning">
                                     Ubah
                                 </a>
-                                <form method="POST" action="{{ route('admin.siswa.destroy', $siswa) }}" class="d-inline"
+
+                                <form method="POST"
+                                      action="{{ route('admin.siswa.destroy', $siswa) }}"
+                                      class="d-inline"
                                       onsubmit="return confirm('Hapus siswa {{ $siswa->nama }} beserta akun loginnya?')">
                                     @csrf
                                     @method('DELETE')
@@ -73,14 +88,31 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">Belum ada data siswa.</td>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                Belum ada data siswa.
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+
         <div class="card-footer bg-white">
             {{ $siswas->links() }}
         </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.alamat-siswa').forEach(function (kolom) {
+            const alamat = kolom.dataset.alamat || '-';
+
+            if (alamat.length > 30) {
+                kolom.textContent = alamat.substring(0, 30) + '...';
+            }
+        });
+    });
+</script>
+@endpush

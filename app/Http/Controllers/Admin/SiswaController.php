@@ -38,14 +38,17 @@ class SiswaController extends Controller
             )
             ->selectRaw('count(absensi.id) as absensi_count')
             ->when($request->filled('q'), function ($query) use ($request) {
-                $kataKunci = '%'.$request->input('q').'%';
+                $kataKunci = '%' . $request->input('q') . '%';
 
                 $query->where(function ($query) use ($kataKunci) {
                     $query->where('siswa.nama', 'like', $kataKunci)
                         ->orWhere('siswa.nisn', 'like', $kataKunci);
                 });
             })
-            ->when($request->filled('kelas'), fn ($query) => $query->where('siswa.kelas', $request->input('kelas')))
+            ->when(
+                $request->filled('kelas'),
+                fn ($query) => $query->where('siswa.kelas', $request->input('kelas'))
+            )
             ->groupBy(
                 'siswa.id',
                 'siswa.user_id',
@@ -76,8 +79,7 @@ class SiswaController extends Controller
     public function create(): View
     {
         return view('admin.siswa.form', [
-            'siswa' => null,
-            'kelasList' => $this->kelasList(),
+            'siswaId' => null,
         ]);
     }
 
@@ -116,7 +118,9 @@ class SiswaController extends Controller
             ]);
         });
 
-        return redirect()->route('admin.siswa.index')->with('success', 'Data siswa berhasil ditambahkan.');
+        return redirect()
+            ->route('admin.siswa.index')
+            ->with('success', 'Data siswa berhasil ditambahkan.');
     }
 
     /**
@@ -125,8 +129,7 @@ class SiswaController extends Controller
     public function edit(Siswa $siswa): View
     {
         return view('admin.siswa.form', [
-            'siswa' => $siswa,
-            'kelasList' => $this->kelasList(),
+            'siswaId' => $siswa->id,
         ]);
     }
 
@@ -136,13 +139,23 @@ class SiswaController extends Controller
     public function update(Request $request, Siswa $siswa): RedirectResponse
     {
         $data = $request->validate([
-            'nisn' => ['required', 'string', 'digits:10', Rule::unique('siswa', 'nisn')->ignore($siswa->id)],
+            'nisn' => [
+                'required',
+                'string',
+                'digits:10',
+                Rule::unique('siswa', 'nisn')->ignore($siswa->id),
+            ],
             'nama' => ['required', 'string', 'max:255'],
             'kelas' => ['required', 'string', 'max:50'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'tanggal_lahir' => ['nullable', 'date'],
             'alamat' => ['nullable', 'string', 'max:500'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('user', 'email')->ignore($siswa->user_id)],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('user', 'email')->ignore($siswa->user_id),
+            ],
             'password' => ['nullable', 'string', 'min:6'],
         ]);
 
@@ -164,7 +177,7 @@ class SiswaController extends Controller
                     'email' => $data['email'],
                 ];
 
-                if (! empty($data['password'])) {
+                if (!empty($data['password'])) {
                     $userData['password'] = $data['password'];
                 }
 
@@ -172,7 +185,9 @@ class SiswaController extends Controller
             }
         });
 
-        return redirect()->route('admin.siswa.index')->with('success', 'Data siswa berhasil diperbarui.');
+        return redirect()
+            ->route('admin.siswa.index')
+            ->with('success', 'Data siswa berhasil diperbarui.');
     }
 
     /**
@@ -181,7 +196,10 @@ class SiswaController extends Controller
     public function destroy(Siswa $siswa): RedirectResponse
     {
         if (Absensi::where('siswa_id', $siswa->id)->exists()) {
-            return back()->with('error', 'Siswa tidak bisa dihapus karena sudah memiliki data absensi.');
+            return back()->with(
+                'error',
+                'Siswa tidak bisa dihapus karena sudah memiliki data absensi.'
+            );
         }
 
         DB::transaction(function () use ($siswa) {
@@ -192,7 +210,9 @@ class SiswaController extends Controller
             $user?->delete();
         });
 
-        return redirect()->route('admin.siswa.index')->with('success', 'Data siswa berhasil dihapus.');
+        return redirect()
+            ->route('admin.siswa.index')
+            ->with('success', 'Data siswa berhasil dihapus.');
     }
 
     /**

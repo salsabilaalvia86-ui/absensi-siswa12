@@ -3,179 +3,97 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Absensi Siswa')</title>
+    <title>@yield('title', config('app.name'))</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
+    <link href="https://cdn.jsdelivr.net/npm/datatables.net-bs5@2.2.2/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+
     @stack('styles')
 </head>
-<body class="bg-body-tertiary">
+<body>
 
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
     <div class="container">
-
-        <a class="navbar-brand" href="{{ route('home') }}">
+        <a class="navbar-brand" href="{{ url('/') }}">
             {{ config('app.name') }}
         </a>
 
-        <button class="navbar-toggler" type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#mainNavbar">
-            <span class="navbar-toggler-icon"></span>
-        </button>
+        <div class="navbar-nav me-auto">
+            @auth
+                @if (auth()->user()->isAdmin())
+                    <a class="nav-link" href="{{ route('admin.dashboard') }}">Dashboard</a>
+                    <a class="nav-link" href="{{ route('admin.jadwal.index') }}">Jadwal</a>
+                    <a class="nav-link" href="{{ route('admin.mapel.index') }}">Mapel</a>
+                    <a class="nav-link" href="{{ route('admin.guru.index') }}">Guru</a>
+                    <a class="nav-link" href="{{ route('admin.siswa.index') }}">Siswa</a>
+                    <a class="nav-link" href="{{ route('admin.absensi.index') }}">Absensi</a>
 
-        <div class="collapse navbar-collapse" id="mainNavbar">
-
-            <ul class="navbar-nav me-auto">
-
-                @auth
-                    @if (auth()->user()->isAdmin())
-
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}"
-                               href="{{ route('admin.dashboard') }}">
-                                Dashboard
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.jadwal.*') ? 'active' : '' }}"
-                               href="{{ route('admin.jadwal.index') }}">
-                                Jadwal
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.mapel.*') ? 'active' : '' }}"
-                               href="{{ route('admin.mapel.index') }}">
-                                Mapel
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.guru.*') ? 'active' : '' }}"
-                               href="{{ route('admin.guru.index') }}">
-                                Guru
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.siswa.*') ? 'active' : '' }}"
-                               href="{{ route('admin.siswa.index') }}">
-                                Siswa
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link {{ request()->routeIs('admin.absensi.*') ? 'active' : '' }}"
-                               href="{{ route('admin.absensi.index') }}">
-                                Absensi
-                            </a>
-                        </li>
-
-                    @elseif (auth()->user()->isGuru())
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('guru.dashboard') }}">Dashboard</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('guru.jadwal.index') }}">Jadwal</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('guru.mapel.index') }}">Mapel</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('guru.siswa.index') }}">Siswa</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('guru.absensi.index') }}">Absensi</a>
-                        </li>
-
-                    @else
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('siswa.jadwal.index') }}">Jadwal</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('siswa.mapel.index') }}">Mapel</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ route('siswa.absensi.index') }}">Absensi</a>
-                        </li>
-
-                    @endif
+                @elseif (auth()->user()->isGuru())
+                    <a class="nav-link" href="{{ route('guru.dashboard') }}">Dashboard</a>
+                    <a class="nav-link" href="{{ route('guru.jadwal.index') }}">Jadwal</a>
+                    <a class="nav-link" href="{{ route('guru.mapel.index') }}">Mapel</a>
+                    <a class="nav-link" href="{{ route('guru.siswa.index') }}">Siswa</a>
+                    <a class="nav-link" href="{{ route('guru.absensi.index') }}">Absensi</a>
 
                 @else
+                    <a class="nav-link" href="{{ route('siswa.jadwal.index') }}">Jadwal</a>
+                    <a class="nav-link" href="{{ route('siswa.mapel.index') }}">Mapel</a>
+                    <a class="nav-link" href="{{ route('siswa.absensi.index') }}">Absensi</a>
+                @endif
+            @else
+                <a class="nav-link" href="{{ route('ortu.cek-absensi') }}">Cek Absensi Anak</a>
+            @endauth
+        </div>
 
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('ortu.index') }}">
-                            Cek Absensi Anak
-                        </a>
-                    </li>
+        <div class="d-flex align-items-center gap-3 text-white">
+            @auth
+                <span>
+                    {{ auth()->user()->name }}
+                    ({{ ucfirst(auth()->user()->role) }})
+                </span>
 
-                @endauth
-
-            </ul>
-
-            <ul class="navbar-nav">
-
-                @auth
-
-                    <li class="nav-item">
-                        <span class="nav-link">
-                            {{ auth()->user()->name }}
-                            ({{ ucfirst(auth()->user()->role) }})
-                        </span>
-                    </li>
-
-                    <li class="nav-item">
-                        <form action="{{ route('logout') }}" method="POST">
-                            @csrf
-
-                            <button type="submit" class="btn btn-outline-light btn-sm mt-1">
-                                Keluar
-                            </button>
-                        </form>
-                    </li>
-
-                @else
-
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('login') }}">
-                            Masuk
-                        </a>
-                    </li>
-
-                @endauth
-
-            </ul>
-
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-light btn-sm">
+                        Keluar
+                    </button>
+                </form>
+            @else
+                <a href="{{ route('login') }}" class="btn btn-outline-light btn-sm">
+                    Masuk
+                </a>
+            @endauth
         </div>
     </div>
 </nav>
 
 <main class="container py-4">
 
-    @include('partials.flash')
+    <div id="api-alert"></div>
 
+    @include('partials.flash')
     @include('partials.errors')
 
     @yield('content')
 
 </main>
 
-<footer class="text-center py-3 bg-light mt-5">
+<footer class="text-center text-muted py-3">
     {{ config('app.name') }} · Sistem Absensi Siswa
 </footer>
 
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/datatables.net@2.2.2/js/dataTables.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/datatables.net-bs5@2.2.2/js/dataTables.bootstrap5.min.js"></script>
+
+<script src="{{ asset('js/api.js') }}"></script>
 
 @stack('scripts')
 

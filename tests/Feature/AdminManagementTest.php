@@ -179,4 +179,12 @@ class AdminManagementTest extends TestCase
 
         $this->assertDatabaseHas('siswa', ['id' => $siswa->id]);
     }
+
+    public function test_api_mapel_menolak_data_kosong(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson(route('api.admin.mapel.store'), [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['kode', 'nama']);
+    }
 }

@@ -31,8 +31,7 @@ class AbsensiController extends Controller
             )
             ->orderByDesc('absensi.tanggal')
             ->orderByDesc('absensi.id')
-            ->paginate(15)
-            ->withQueryString();
+            ->get();
 
         $rekap = $siswa->rekapAbsensi();
 

@@ -1,8 +1,7 @@
-
 @extends('layouts.app')
 
 @php
-    $editing = $mapel !== null;
+    $editing = $mapelId !== null;
 @endphp
 
 @section('title', $editing ? 'Ubah Mapel' : 'Tambah Mapel')
@@ -15,23 +14,16 @@
                     {{ $editing ? 'Ubah' : 'Tambah' }} Mata Pelajaran
                 </div>
                 <div class="card-body">
-                    <form method="POST" action="{{ $editing ? route('admin.mapel.update', $mapel) : route('admin.mapel.store') }}">
-                        @csrf
-                        @if ($editing)
-                            @method('PUT')
-                        @endif
-
+                    <form id="mapelForm" novalidate>
                         <div class="mb-3">
                             <label for="kode" class="form-label">Kode</label>
                             <input type="text" class="form-control" id="kode" name="kode"
-                                   value="{{ old('kode', $mapel?->kode) }}"
                                    placeholder="Contoh: MAT-01" required>
                         </div>
 
                         <div class="mb-4">
                             <label for="nama" class="form-label">Nama Mata Pelajaran</label>
                             <input type="text" class="form-control" id="nama" name="nama"
-                                   value="{{ old('nama', $mapel?->nama) }}"
                                    placeholder="Contoh: Matematika" required>
                         </div>
 
@@ -47,3 +39,65 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const editing = @js($editing);
+            const apiUrl = @js($editing ? route('api.admin.mapel.update', $mapelId) : route('api.admin.mapel.store'));
+            const showUrl = @js($editing ? route('api.admin.mapel.show', $mapelId) : null);
+            const indexUrl = @js(route('admin.mapel.index'));
+
+            const form = document.getElementById('mapelForm');
+            const kodeInput = document.getElementById('kode');
+            const namaInput = document.getElementById('nama');
+
+            async function init() {
+                if (!editing) {
+                    return;
+                }
+
+                form.querySelectorAll('input, button[type="submit"]').forEach((el) => {
+                    el.disabled = true;
+                });
+
+                try {
+                    const res = await Api.get(showUrl);
+                    const mapel = res.data;
+                    kodeInput.value = mapel.kode || '';
+                    namaInput.value = mapel.nama || '';
+                    form.querySelectorAll('input, button[type="submit"]').forEach((el) => {
+                        el.disabled = false;
+                    });
+                } catch (err) {
+                    Api.alert(err.message, 'danger');
+                }
+            }
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                Api.clearFormErrors(form);
+                Api.setSubmitting(form, true);
+
+                try {
+                    const payload = {
+                        kode: kodeInput.value.trim(),
+                        nama: namaInput.value.trim(),
+                    };
+
+                    const res = editing
+                        ? await Api.put(apiUrl, payload)
+                        : await Api.post(apiUrl, payload);
+
+                    Api.flash(res.message, 'success');
+                    window.location.href = indexUrl;
+                } catch (err) {
+                    Api.setSubmitting(form, false);
+                    Api.showFormErrors(form, err);
+                }
+            });
+
+            init();
+        })();
+    </script>
+@endpush

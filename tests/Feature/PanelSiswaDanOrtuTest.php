@@ -62,7 +62,7 @@ class PanelSiswaDanOrtuTest extends TestCase
         $response->assertOk();
         $response->assertSee('Hadir');
         $response->assertViewHas('rekap', fn (array $rekap) => $rekap['total'] === 1);
-        $response->assertViewHas('absensis', fn ($absensis) => $absensis->total() === 1);
+        $response->assertViewHas('absensis', fn ($absensis) => $absensis->count() === 1);
     }
 
     public function test_halaman_cek_absensi_terbuka_untuk_umum(): void

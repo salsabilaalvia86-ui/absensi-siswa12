@@ -24,7 +24,7 @@ class SiswaController extends Controller
             ->whereIn('kelas', $kelasList)
             ->when($request->filled('kelas'), fn ($query) => $query->where('kelas', $request->input('kelas')))
             ->when($request->filled('q'), function ($query) use ($request) {
-                $kataKunci = '%' . $request->input('q') . '%';
+                $kataKunci = '%'.$request->input('q').'%';
 
                 $query->where(function ($query) use ($kataKunci) {
                     $query->where('nama', 'like', $kataKunci)
@@ -33,8 +33,7 @@ class SiswaController extends Controller
             })
             ->orderBy('kelas')
             ->orderBy('nama')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
         return view('guru.siswa.index', compact('guru', 'siswas', 'kelasList'));
     }

@@ -3,10 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
     <title>@yield('title', 'Absensi Siswa') &middot; {{ config('app.name') }}</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/datatables.net-bs5@2.2.2/css/dataTables.bootstrap5.min.css"
           rel="stylesheet">
 
     <style>
@@ -17,30 +18,30 @@
         .card {
             border: 0;
         }
+
+        table.dataTable {
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
     </style>
 
     @stack('styles')
 </head>
-
 <body>
 
 <header class="bg-white border-bottom shadow-sm py-3 mb-4">
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
-
         <a class="text-decoration-none fw-semibold fs-5 text-primary"
            href="{{ route('home') }}">
             {{ config('app.name') }}
         </a>
 
         <div class="d-flex gap-2">
-
-            <a class="btn btn-outline-primary btn-sm"
-               href="{{ route('ortu.index') }}">
+            <a class="btn btn-outline-primary btn-sm" href="{{ route('ortu.index') }}">
                 Cek Absensi Anak
             </a>
 
             @auth
-
                 @php
                     $dashboardUrl = auth()->user()->isAdmin()
                         ? route('admin.dashboard')
@@ -52,27 +53,19 @@
                 <a class="btn btn-primary btn-sm" href="{{ $dashboardUrl }}">
                     Dashboard
                 </a>
-
             @else
-
                 <a class="btn btn-primary btn-sm" href="{{ route('login') }}">
                     Masuk
                 </a>
-
             @endauth
-
         </div>
     </div>
 </header>
 
 <main class="container pb-5">
-
     @include('partials.flash')
-
     @include('partials.errors')
-
     @yield('content')
-
 </main>
 
 <footer class="text-center text-muted small py-4">
@@ -80,8 +73,11 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/datatables.net@2.2.2/js/dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/datatables.net-bs5@2.2.2/js/dataTables.bootstrap5.min.js"></script>
+<script src="{{ asset('js/api.js') }}"></script>
 
 @stack('scripts')
-
 </body>
 </html>

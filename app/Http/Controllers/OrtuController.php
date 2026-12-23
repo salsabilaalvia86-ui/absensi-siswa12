@@ -36,8 +36,7 @@ class OrtuController extends Controller
                     ->where('absensi.siswa_id', $siswa->id)
                     ->orderByDesc('absensi.tanggal')
                     ->orderByDesc('absensi.id')
-                    ->paginate(15)
-                    ->withQueryString();
+                    ->get();
 
                 $rekap = $siswa->rekapAbsensi();
             }

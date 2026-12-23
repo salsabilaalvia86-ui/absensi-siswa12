@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Absensi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -46,6 +47,16 @@ class RoleAccessTest extends TestCase
 
         $this->actingAs($guru)
             ->get(route('admin.absensi.index'))
+            ->assertForbidden();
+    }
+
+    public function test_guru_tidak_bisa_menghapus_absensi_admin(): void
+    {
+        $guru = User::factory()->create(['role' => User::ROLE_GURU]);
+        $absensi = Absensi::factory()->create();
+
+        $this->actingAs($guru)
+            ->deleteJson(route('api.admin.absensi.destroy', $absensi))
             ->assertForbidden();
     }
 }

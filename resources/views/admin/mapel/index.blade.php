@@ -6,74 +6,126 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h1 class="h3 mb-0">Mata Pelajaran</h1>
 
-        <div class="d-flex gap-2">
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-                Kembali ke Dashboard
-            </a>
-            <a href="{{ route('admin.mapel.create') }}" class="btn btn-primary">
-                Tambah Mapel
-            </a>
-        </div>
+        <a href="{{ route('admin.mapel.create') }}" class="btn btn-primary">
+            Tambah Mapel
+        </a>
     </div>
 
     <div class="card shadow-sm">
-        <div class="card-body border-bottom">
-            <form method="GET" action="{{ route('admin.mapel.index') }}" class="row g-2">
-                <div class="col-md-4">
-                    <input type="text" class="form-control" name="q" value="{{ request('q') }}" placeholder="Cari kode atau nama mapel...">
-                </div>
-                <div class="col-md-auto">
-                    <button class="btn btn-outline-primary" type="submit">Cari</button>
-                </div>
-                <div class="col-md-auto">
-                    <a href="{{ route('admin.mapel.index') }}" class="btn btn-outline-secondary">Reset</a>
-                </div>
-            </form>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th style="width: 60px">#</th>
-                        <th>Kode</th>
-                        <th>Nama Mapel</th>
-                        <th class="text-center">Jadwal</th>
-                        <th class="text-end">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($mapels as $mapel)
-                        <tr>
-                            <td>{{ $mapels->firstItem() + $loop->index }}</td>
-                            <td><code>{{ $mapel->kode }}</code></td>
-                            <td>{{ $mapel->nama }}</td>
-                            <td class="text-center">{{ $mapel->jadwal_count }}</td>
-                            <td class="text-end">
-                                <a href="{{ route('admin.mapel.edit', $mapel) }}" class="btn btn-sm btn-outline-warning">
-                                    Ubah
-                                </a>
-                                <form method="POST" action="{{ route('admin.mapel.destroy', $mapel) }}" class="d-inline"
-                                      onsubmit="return confirm('Hapus mapel {{ $mapel->nama }}?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                        Hapus
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="text-center text-muted py-4">Belum ada data mapel.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
         <div class="card-body">
-            {{ $mapels->links() }}
+            <div class="table-responsive">
+                <table id="mapelTable" class="table table-hover align-middle w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 60px">#</th>
+                            <th>Kode</th>
+                            <th>Nama Mapel</th>
+                            <th>Dibuat</th>
+                            <th class="text-center">Jadwal</th>
+                            <th class="text-end">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const apiIndex = {{ Illuminate\Support\Js::from(route('api.admin.mapel.index')) }};
+            const apiDestroyTemplate = {{ Illuminate\Support\Js::from(route('api.admin.mapel.destroy', '__ID__')) }};
+            const editTemplate = {{ Illuminate\Support\Js::from(route('admin.mapel.edit', '__ID__')) }};
+
+            const initial = new URLSearchParams(window.location.search);
+            const tableEl = document.getElementById('mapelTable');
+
+            const dt = Api.dataTable(tableEl, {
+                url: apiIndex,
+                pageLength: 10,
+                initialSearch: initial.get('q') || '',
+                emptyText: 'Belum ada data mapel.',
+                searchPlaceholder: 'Cari kode atau nama mapel...',
+                columns: [
+                    {
+                        data: null,
+                        orderable: false,
+                        searchable: false,
+                        render: (_d, _t, _r, meta) =>
+                            meta.settings._iDisplayStart + meta.row + 1,
+                    },
+                    {
+                        data: 'kode',
+                        name: 'kode',
+                        render: (val) => `<code>${Api.escape(val)}</code>`,
+                    },
+                    {
+                        data: 'nama',
+                        name: 'nama',
+                        render: (val) => Api.escape(val),
+                    },
+                    {
+                        data: 'created_at',
+                        name: 'created_at',
+                        render: (val) => val
+                            ? new Date(val).toLocaleDateString('id-ID')
+                            : '-',
+                    },
+                    {
+                        data: 'jadwal_count',
+                        name: 'jadwal_count',
+                        className: 'text-center',
+                        render: (val) => Api.escape(val ?? 0),
+                    },
+                    {
+                        data: null,
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-end text-nowrap',
+                        render: (_d, _t, mapel) => `
+                            <a href="${editTemplate.replace('__ID__', mapel.id)}"
+                               class="btn btn-sm btn-outline-warning">
+                                Ubah
+                            </a>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger js-delete"
+                                    data-id="${mapel.id}"
+                                    data-label="${Api.escape(mapel.nama)}">
+                                Hapus
+                            </button>
+                        `,
+                    },
+                ],
+            });
+
+            tableEl.addEventListener('click', async (e) => {
+                const btn = e.target.closest('.js-delete');
+
+                if (!btn) {
+                    return;
+                }
+
+                if (!confirm(`Hapus mapel ${btn.dataset.label}?`)) {
+                    return;
+                }
+
+                btn.disabled = true;
+
+                try {
+                    const res = await Api.delete(
+                        apiDestroyTemplate.replace('__ID__', btn.dataset.id)
+                    );
+
+                    Api.alert(res.message, 'success');
+                    dt.ajax.reload(null, false);
+                } catch (err) {
+                    btn.disabled = false;
+                    Api.alert(err.message, 'danger');
+                }
+            });
+        })();
+    </script>
+@endpush
